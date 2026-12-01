@@ -3,8 +3,9 @@ services:
     image: vulnerables/web-dvwa
     container_name: logguard-dvwa
     restart: unless-stopped
-    # hapus file PID Apache lama supaya tidak gagal start setelah container di-restart
-    command: ["/bin/bash", "-c", "rm -f /var/run/apache2/apache2.pid; exec /main.sh"]
+    # image ini punya ENTRYPOINT /main.sh, jadi harus ditimpa lewat "entrypoint"
+    # (bukan "command") supaya file PID Apache lama dihapus sebelum start
+    entrypoint: ["/bin/bash", "-c", "rm -f /var/run/apache2/apache2.pid; exec /main.sh"]
     # sengaja tanpa "ports": DVWA hanya bisa diakses lewat Nginx
 
   nginx:
