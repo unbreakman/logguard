@@ -1,0 +1,18 @@
+services:
+  dvwa:
+    image: vulnerables/web-dvwa
+    container_name: logguard-dvwa
+    restart: unless-stopped
+    # sengaja tanpa "ports": DVWA hanya bisa diakses lewat Nginx
+
+  nginx:
+    image: nginx:alpine
+    container_name: logguard-nginx
+    restart: unless-stopped
+    depends_on:
+      - dvwa
+    ports:
+      - "127.0.0.1:8080:80"
+    volumes:
+      - ./nginx/default.conf:/etc/nginx/conf.d/default.conf:ro
+      - ../data/raw:/var/log/nginx
