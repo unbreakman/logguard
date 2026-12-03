@@ -9,7 +9,7 @@ import pandas as pd
 from logguard.parser.labeled import load_labeled
 
 SOURCES = [
-    ("data/raw/access.log", "data/raw/labels.csv", "lab"),
+    ("data/raw/lab_access.log", "data/raw/lab_labels.csv", "lab"),
     ("data/raw/csic_access.log", "data/raw/csic_labels.csv", "csic"),
     ("data/raw/bf_access.log", "data/raw/bf_labels.csv", "synthetic"),
 ]
