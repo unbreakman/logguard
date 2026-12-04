@@ -1,4 +1,4 @@
-"""Gabungkan semua sumber data berlabel menjadi satu tabel di data/processed/."""
+"""Gabungkan semua sumber data berlabel, bersihkan, lalu simpan ke data/processed/."""
 
 from __future__ import annotations
 
@@ -6,6 +6,7 @@ from pathlib import Path
 
 import pandas as pd
 
+from logguard.parser.clean import clean
 from logguard.parser.labeled import load_labeled
 
 SOURCES = [
@@ -13,7 +14,8 @@ SOURCES = [
     ("data/raw/csic_access.log", "data/raw/csic_labels.csv", "csic"),
     ("data/raw/bf_access.log", "data/raw/bf_labels.csv", "synthetic"),
 ]
-OUTPUT = Path("data/processed/dataset_raw.parquet")
+RAW_OUTPUT = Path("data/processed/dataset_raw.parquet")
+OUTPUT = Path("data/processed/dataset.parquet")
 
 
 def main():
@@ -24,10 +26,15 @@ def main():
         print(f"{source}: {len(part)} baris, tidak konsisten: {inconsistent}")
         parts.append(part)
 
-    dataset = pd.concat(parts, ignore_index=True)
-    OUTPUT.parent.mkdir(parents=True, exist_ok=True)
+    raw = pd.concat(parts, ignore_index=True)
+    RAW_OUTPUT.parent.mkdir(parents=True, exist_ok=True)
+    raw.to_parquet(RAW_OUTPUT, index=False)
+
+    dataset, report = clean(raw)
     dataset.to_parquet(OUTPUT, index=False)
-    print(f"Total {len(dataset)} baris ditulis ke {OUTPUT}")
+    print(f"Dibuang: {report.dropped_missing} cacat, {report.dropped_inconsistent} tidak konsisten")
+    print(f"Duplikat persis dipertahankan: {report.duplicates_kept}")
+    print(f"Bersih: {report.rows_out} baris ditulis ke {OUTPUT}")
     print(dataset.groupby(["source", "label"]).size())
 
 
