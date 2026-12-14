@@ -8,11 +8,12 @@ Model:
 - Isolation Forest: dilatih HANYA dari baris normal data latih (deteksi anomali murni).
   Ambang dipilih agar sekitar 1% baris normal latih ditandai.
 - Random Forest: supervised, dilatih dari data latih berlabel (pembanding).
-Masing-masing dicoba dengan tiga kumpulan fitur: semua fitur isi, tanpa fitur "mirip aturan"
-(sql_hits, xss_hits, traversal_hits), dan fitur "agnostik" yang tidak terikat nama path
-aplikasi tertentu.
+Masing-masing dicoba dengan empat kumpulan fitur: semua fitur isi, tanpa fitur "mirip aturan"
+(sql_hits, xss_hits, traversal_hits), "agnostik v1" (tanpa url_len/path_len/digit_ratio), dan
+"agnostik v2" yang menilai isi nilai parameter dan tidak memakai n_params maupun special_ratio
+(keduanya membuat model menganggap "ada query string" sebagai serangan).
 
-Tabel kedua menyapu ambang probabilitas Random Forest (fitur agnostik) dan membandingkannya
+Tabel kedua menyapu ambang probabilitas Random Forest (fitur agnostik v2) dan membandingkannya
 dengan hybrid (aturan ATAU Random Forest). FP_lab_% = persen request normal lab yang salah
 ditandai; ambang sebaiknya dipilih dari kolom ini (bukan dari label data uji).
 """
@@ -31,7 +32,9 @@ SRC = Path("data/processed/features.parquet")
 RULE_LIKE = ["sql_hits", "xss_hits", "traversal_hits"]
 NO_RULE_FEATURES = [c for c in FEATURE_COLUMNS if c not in RULE_LIKE]
 # fitur yang tidak bergantung pada nama path/aplikasi tertentu
-AGNOSTIC = ["special_ratio", "n_percent", "n_params", *RULE_LIKE]
+AGNOSTIC_V1 = ["special_ratio", "n_percent", "n_params", *RULE_LIKE]
+# fitur yang menilai isi nilai parameter, bukan keberadaan parameter
+AGNOSTIC = ["value_special_ratio", "max_value_len", "n_percent", *RULE_LIKE]
 THRESHOLDS = [0.5, 0.6, 0.7, 0.8, 0.9]
 
 
@@ -70,7 +73,7 @@ def random_forest(train: pd.DataFrame, cols: list[str]):
 
 
 def threshold_table(train: pd.DataFrame, test: pd.DataFrame, lab: pd.DataFrame) -> pd.DataFrame:
-    """Sapu ambang probabilitas Random Forest (fitur agnostik) dan bandingkan dengan hybrid."""
+    """Sapu ambang probabilitas Random Forest (fitur agnostik v2) dan bandingkan dengan hybrid."""
     model = fit_forest(train, AGNOSTIC)
     p_test = model.predict_proba(test[AGNOSTIC])[:, 1]
     p_lab = model.predict_proba(lab[AGNOSTIC])[:, 1]
@@ -114,7 +117,8 @@ def main() -> None:
     feature_sets = (
         ("semua", FEATURE_COLUMNS),
         ("tanpa sql/xss/trav", NO_RULE_FEATURES),
-        ("agnostik", AGNOSTIC),
+        ("agnostik v1", AGNOSTIC_V1),
+        ("agnostik v2", AGNOSTIC),
     )
     for fname, cols in feature_sets:
         predict = isolation_forest(train, cols)
@@ -142,7 +146,7 @@ def main() -> None:
     print(f"Latih: {len(train)} baris | Uji: {len(test)} baris | Lab normal: {len(lab)} baris")
     print(table.round(3).to_string(index=False))
 
-    print("\nSapu ambang Random Forest (fitur agnostik) dan hybrid (aturan ATAU RF):")
+    print("\nSapu ambang Random Forest (agnostik v2) dan hybrid (aturan ATAU RF):")
     print(threshold_table(train, test, lab).round(3).to_string(index=False))
 
     model, cols = forest_model

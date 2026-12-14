@@ -7,7 +7,7 @@ bagian bias).
 from __future__ import annotations
 
 import re
-from urllib.parse import unquote
+from urllib.parse import unquote, unquote_plus
 
 import pandas as pd
 
@@ -25,6 +25,9 @@ _XSS = re.compile(
 )
 _TRAVERSAL = re.compile(r"\.\./|\.\.\\|/etc/passwd|\\windows", re.IGNORECASE)
 
+# Tanda baca yang wajar di dalam nilai parameter (selain huruf dan angka).
+_VALUE_PUNCT = " _.-@/"
+
 FEATURE_COLUMNS = [
     "url_len",
     "path_len",
@@ -35,12 +38,28 @@ FEATURE_COLUMNS = [
     "sql_hits",
     "xss_hits",
     "traversal_hits",
+    "max_value_len",
+    "value_special_ratio",
 ]
 
 
 def _decode(url: str) -> str:
     """Decode URL dua kali, supaya %2527 (double encoding) ikut terbaca."""
     return unquote(unquote(url))
+
+
+def _value_stats(query: str) -> tuple[int, float]:
+    """Panjang nilai parameter terpanjang dan rasio karakter aneh di dalam nilai parameter.
+
+    Karakter penyusun URL (`?`, `&`, `=`) tidak dihitung, sehingga URL berparameter biasa
+    tidak terlihat aneh. Nilai di-decode dulu (termasuk `+` dan double encoding).
+    """
+    if not query:
+        return 0, 0.0
+    values = [unquote(unquote_plus(pair.partition("=")[2])) for pair in query.split("&")]
+    total = sum(len(v) for v in values)
+    special = sum(1 for v in values for ch in v if not (ch.isalnum() or ch in _VALUE_PUNCT))
+    return max(len(v) for v in values), (special / total if total else 0.0)
 
 
 def content_features(url: str) -> dict[str, float]:
@@ -50,6 +69,7 @@ def content_features(url: str) -> dict[str, float]:
     decoded = _decode(url)
     special = length - len(_SAFE.findall(url))
     digits = sum(ch.isdigit() for ch in url)
+    max_value_len, value_special_ratio = _value_stats(query)
     return {
         "url_len": length,
         "path_len": len(path),
@@ -60,6 +80,8 @@ def content_features(url: str) -> dict[str, float]:
         "sql_hits": len(_SQL.findall(decoded)),
         "xss_hits": len(_XSS.findall(decoded)),
         "traversal_hits": len(_TRAVERSAL.findall(decoded)),
+        "max_value_len": max_value_len,
+        "value_special_ratio": value_special_ratio,
     }
 
 
