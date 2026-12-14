@@ -1,6 +1,10 @@
-﻿pandas
-numpy
-scikit-learn
-matplotlib
-jupyter
-ipykernel
+﻿# Paket untuk menjalankan LogGuard
+pandas==3.1.1
+numpy==2.5.5
+pyarrow==26.0.1
+scikit-learn==1.9.1
+joblib==1.6.0
+fastapi==0.168.0
+uvicorn[standard]==0.56.0
+sqlalchemy==2.1.10
+pydantic-settings==2.16.4
