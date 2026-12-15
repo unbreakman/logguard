@@ -2,7 +2,7 @@
 
 from fastapi import FastAPI
 
-from logguard.api.routes import auth
+from logguard.api.routes import alerts, auth, uploads
 from logguard.config import Settings, get_settings
 from logguard.storage.db import init_db, make_engine
 
@@ -20,7 +20,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     def health() -> dict[str, str]:
         return {"status": "ok", "version": settings.version}
 
-    app.include_router(auth.router, prefix="/api/v1")
+    for router in (auth.router, uploads.router, alerts.router):
+        app.include_router(router, prefix="/api/v1")
     return app
 
 
