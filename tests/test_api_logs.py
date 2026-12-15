@@ -120,3 +120,53 @@ def test_alert_detail_and_not_found(client, admin):
     assert detail["reason"]
     assert detail["feedback"] == []
     assert client.get("/api/v1/alerts/9999", headers=admin).status_code == 404
+
+
+def _first_alert_id(client, admin):
+    return client.get("/api/v1/alerts", headers=admin).json()["items"][0]["id"]
+
+
+def test_feedback_updates_status_and_keeps_history(client, admin):
+    _upload(client, admin)
+    alert_id = _first_alert_id(client, admin)
+    url = f"/api/v1/alerts/{alert_id}/feedback"
+    first = client.post(url, headers=admin, json={"verdict": "false_positive", "note": "uji"})
+    assert first.status_code == 201
+    assert first.json()["status"] == "false_positive"
+    second = client.post(url, headers=admin, json={"verdict": "confirmed"})
+    body = second.json()
+    assert body["status"] == "confirmed"
+    assert [f["verdict"] for f in body["feedback"]] == ["false_positive", "confirmed"]
+    assert body["feedback"][0]["note"] == "uji"
+    only = client.get("/api/v1/alerts?status=confirmed", headers=admin).json()
+    assert only["total"] == 1
+
+
+def test_feedback_rules(client, admin, viewer):
+    _upload(client, admin)
+    alert_id = _first_alert_id(client, admin)
+    url = f"/api/v1/alerts/{alert_id}/feedback"
+    payload = {"verdict": "confirmed"}
+    assert client.post(url, json=payload).status_code == 401
+    assert client.post(url, headers=viewer, json=payload).status_code == 403
+    assert client.post(url, headers=admin, json={"verdict": "ngawur"}).status_code == 422
+    assert client.post(url, headers=admin, json={}).status_code == 422
+    missing = client.post("/api/v1/alerts/9999/feedback", headers=admin, json=payload)
+    assert missing.status_code == 404
+
+
+def test_stats_empty_and_filled(client, admin, viewer):
+    empty = client.get("/api/v1/stats", headers=viewer).json()
+    assert empty["total_alerts"] == 0
+    assert empty["by_kind"]["sqli"] == 0
+    assert empty["top_ips"] == []
+    assert client.get("/api/v1/stats").status_code == 401
+
+    _upload(client, admin)
+    stats = client.get("/api/v1/stats", headers=viewer).json()
+    assert stats["n_uploads"] == 1
+    assert stats["total_alerts"] == 2
+    assert stats["by_kind"]["sqli"] == 1
+    assert stats["by_kind"]["scan"] == 1
+    assert stats["by_status"] == {"open": 2, "false_positive": 0, "confirmed": 0}
+    assert stats["top_ips"] == [{"ip": "10.0.0.9", "alerts": 2}]

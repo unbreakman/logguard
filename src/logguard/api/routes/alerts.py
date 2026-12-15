@@ -1,14 +1,14 @@
-"""Endpoint alert: daftar (dengan filter dan halaman) dan detail."""
+"""Endpoint alert: daftar (dengan filter dan halaman), detail, dan umpan balik."""
 
 from datetime import datetime
 from typing import Annotated, Literal
 
 from fastapi import APIRouter, HTTPException, Query
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import func, select
 
-from logguard.api.deps import CurrentUser, SessionDep
-from logguard.storage.models import Alert
+from logguard.api.deps import AdminUser, CurrentUser, SessionDep
+from logguard.storage.models import Alert, Feedback
 
 router = APIRouter(prefix="/alerts", tags=["alerts"])
 
@@ -43,6 +43,11 @@ class FeedbackOut(BaseModel):
 
 class AlertDetail(AlertOut):
     feedback: list[FeedbackOut]
+
+
+class FeedbackIn(BaseModel):
+    verdict: Literal["false_positive", "confirmed"]
+    note: str | None = Field(default=None, max_length=1000)
 
 
 class AlertPage(BaseModel):
@@ -89,4 +94,17 @@ def get_alert(alert_id: int, _user: CurrentUser, session: SessionDep) -> Alert:
     alert = session.get(Alert, alert_id)
     if alert is None:
         raise HTTPException(status_code=404, detail="Alert tidak ditemukan")
+    return alert
+
+
+@router.post("/{alert_id}/feedback", response_model=AlertDetail, status_code=201)
+def add_feedback(alert_id: int, body: FeedbackIn, user: AdminUser, session: SessionDep) -> Alert:
+    """Tandai alert sebagai false positive atau terkonfirmasi. Riwayat disimpan semua."""
+    alert = session.get(Alert, alert_id)
+    if alert is None:
+        raise HTTPException(status_code=404, detail="Alert tidak ditemukan")
+    session.add(Feedback(alert_id=alert.id, user_id=user.id, verdict=body.verdict, note=body.note))
+    alert.status = body.verdict
+    session.flush()
+    session.refresh(alert)
     return alert
