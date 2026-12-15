@@ -1,11 +1,15 @@
 from fastapi.testclient import TestClient
 
 from logguard.api.main import create_app
+from logguard.config import Settings
+
+
+def _client():
+    return TestClient(create_app(Settings(database_url="sqlite://")))
 
 
 def test_health_ok():
-    client = TestClient(create_app())
-    response = client.get("/api/v1/health")
+    response = _client().get("/api/v1/health")
     assert response.status_code == 200
     body = response.json()
     assert body["status"] == "ok"
@@ -13,5 +17,4 @@ def test_health_ok():
 
 
 def test_unknown_path_is_404():
-    client = TestClient(create_app())
-    assert client.get("/api/v1/tidak-ada").status_code == 404
+    assert _client().get("/api/v1/tidak-ada").status_code == 404
