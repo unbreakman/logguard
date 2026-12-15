@@ -230,3 +230,6 @@ data/processed/*
 
 # Rahasia
 .env
+
+# Database lokal
+*.db
