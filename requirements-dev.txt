@@ -1,6 +1,13 @@
-﻿pytest
-pytest-cov
-ruff
+﻿# Testing dan kualitas kode
+pytest==9.2.0
+pytest-cov==7.1.0
+ruff==0.17.6
+black==26.10.1
+pre-commit==4.7.0
+httpx==0.29.0
 
-black
-pre-commit
+# Notebook dan visualisasi
+jupyter==1.1.1
+ipykernel==7.4.0
+matplotlib==3.11.2
+requests==2.34.2
