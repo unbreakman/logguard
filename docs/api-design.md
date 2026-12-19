@@ -113,3 +113,44 @@ Kode status: 200/201 sukses, 400 input salah, 401 token tidak ada atau salah, 40
 
 Antrean tugas, WebSocket real-time, notifikasi email/Telegram, blokir IP, ekspor laporan,
 pengelolaan pengguna lewat UI. Semua itu masuk Tahap 9B.
+
+
+## Status implementasi (akhir Tahap 8)
+
+Semua endpoint di tabel di atas sudah dibuat dan diuji (92 test otomatis lolos), dengan
+catatan perubahan dari rancangan awal:
+
+- `GET /stats` ditambahkan di dalam Tahap 8 (semula hanya direncanakan). Jenis dan status
+  yang kosong tetap dikembalikan dengan nilai 0.
+- Alert brute force dibuat satu per IP per burst (jeda 300 detik), bukan satu per baris,
+  supaya satu serangan tidak membanjiri daftar alert.
+- Aturan brute force memakai ambang 5 dan rasio 0,9 (hasil Tahap 6), ditulis eksplisit di
+  `detectors/pipeline.py`.
+- Pembuatan akun lewat skrip `scripts/create_user.py` (belum ada endpoint pendaftaran).
+  Password minimal 10 karakter, disimpan sebagai hash argon2.
+- Rahasia JWT dibaca dari `LOGGUARD_JWT_SECRET`. Bila kosong, dibuat acak setiap server
+  start, sehingga semua token mati saat restart. Untuk deploy wajib diisi.
+
+### Belum ada (disengaja)
+
+- **Model ML belum dipasang di API.** Detektor yang aktif hanya aturan (isi request dan brute
+  force). Hibrida aturan + Isolation Forest dari Tahap 7 belum dipakai karena modelnya
+  belum disimpan ke file (joblib) dan belum diuji pada log nyata. Kolom `alerts.detector`
+  sudah disiapkan untuk nilai `ml`.
+- Aturan scan dan CRLF dibuat dari contoh CSIC yang sama dengan evaluasinya, jadi angka
+  recall di `docs/rule-baseline.md` optimistis. Ini berlaku juga untuk alert yang dihasilkan API.
+- Tidak ada pembatasan percobaan login (rate limiting) dan tidak ada refresh token.
+  Keduanya masuk Tahap 10 (pengamanan aplikasi).
+- Pemrosesan unggahan sinkron; file besar membuat request menunggu.
+
+## Cara menjalankan (lokal)
+
+```powershell
+.venv\Scripts\Activate.ps1
+$env:PYTHONPATH = "src"
+python scripts\create_user.py <username> admin     # sekali saja, untuk akun pertama
+uvicorn logguard.api.main:app --reload
+```
+
+Dokumentasi interaktif ada di `http://127.0.0.1:8000/docs`. Variabel lingkungan
+(awalan `LOGGUARD_`): `DATABASE_URL`, `JWT_SECRET`, `JWT_EXPIRE_MINUTES`, `MAX_UPLOAD_MB`.
